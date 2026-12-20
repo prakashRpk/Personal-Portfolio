@@ -104,14 +104,16 @@ export const DEFAULT_POSTS = [
   {
     id: 9,
     tab: 'reels',
+    mediaType: 'video',
     caption: 'Motion reel',
-    img: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600&auto=format&fit=crop&q=80',
+    img: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
   },
   {
     id: 10,
     tab: 'reels',
+    mediaType: 'video',
     caption: 'Design prototype',
-    img: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=600&auto=format&fit=crop&q=80',
+    img: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
   },
   {
     id: 11,

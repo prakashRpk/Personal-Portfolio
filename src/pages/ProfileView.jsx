@@ -5,49 +5,48 @@ import {
   ChevronLeft,
   ChevronRight,
   Clapperboard,
-  Compass,
   Grid3X3,
   Heart,
   Home,
+  Layers,
+  LayoutGrid,
   MessageCircle,
-  Moon,
   MoreHorizontal,
+  Play,
   Plus,
-  PlusSquare,
   Search,
   Send,
   ShoppingBag,
   Smile,
-  Sun,
   Tv,
-  UserSquare2,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isOwnerLoggedIn } from '../data/portfolioStore';
+import { extractDriveFileId, getDriveFallbackUrl } from '../services/googleDrive';
 
 const PROFILE_TABS = [
+  { id: 'all', label: 'All', icon: LayoutGrid },
   { id: 'posts', label: 'Posts', icon: Grid3X3 },
   { id: 'reels', label: 'Reels', icon: Clapperboard },
-  { id: 'igtv', label: 'IGTV', icon: Tv },
-  { id: 'tags', label: 'Tags', icon: UserSquare2 },
-  { id: 'saved', label: 'Saved', icon: Bookmark },
 ];
 
 export default function ProfileView({ data, setData }) {
   const navigate = useNavigate();
-  const [darkMode, setDarkMode] = useState(true);
   const [activeNav, setActiveNav] = useState('home');
-  const [activeTab, setActiveTab] = useState('posts');
+  const [activeTab, setActiveTab] = useState('all');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedPostId, setSelectedPostId] = useState(null);
+  const [slideIdx, setSlideIdx] = useState(0);
   const [commentText, setCommentText] = useState('');
+  const [touchStartX, setTouchStartX] = useState(null);
 
   const { profile, highlights, posts } = data;
   const loggedIn = isOwnerLoggedIn();
 
-  const visiblePosts = posts.filter((p) => p.tab === activeTab);
+  const visiblePosts =
+    activeTab === 'all' ? posts : posts.filter((p) => p.tab === activeTab);
   const selectedIdx = visiblePosts.findIndex((p) => p.id === selectedPostId);
   const selectedPost = selectedIdx >= 0 ? visiblePosts[selectedIdx] : null;
 
@@ -57,9 +56,11 @@ export default function ProfileView({ data, setData }) {
       if (e.key === 'Escape') setSelectedPostId(null);
       if (e.key === 'ArrowLeft' && selectedIdx > 0) {
         setSelectedPostId(visiblePosts[selectedIdx - 1].id);
+        setSlideIdx(0);
       }
       if (e.key === 'ArrowRight' && selectedIdx < visiblePosts.length - 1) {
         setSelectedPostId(visiblePosts[selectedIdx + 1].id);
+        setSlideIdx(0);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -119,25 +120,58 @@ export default function ProfileView({ data, setData }) {
     setCommentText('');
   };
 
+  const handleTouchStart = (e) => {
+    setTouchStartX(e.touches[0].clientX);
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX === null || !selectedPost) return;
+    const diff = touchStartX - e.changedTouches[0].clientX;
+    setTouchStartX(null);
+
+    if (Math.abs(diff) < 40) return;
+
+    const slides =
+      selectedPost.images?.length > 0
+        ? selectedPost.images
+        : [selectedPost.img];
+    const isVideo =
+      selectedPost.mediaType === 'video' ||
+      selectedPost.tab === 'reels' ||
+      selectedPost.tab === 'igtv';
+
+    if (diff > 0) {
+      // Swipe Left -> Next slide or Next post
+      if (!isVideo && slideIdx < slides.length - 1) {
+        setSlideIdx((i) => i + 1);
+      } else if (selectedIdx < visiblePosts.length - 1) {
+        setSelectedPostId(visiblePosts[selectedIdx + 1].id);
+        setSlideIdx(0);
+      }
+    } else {
+      // Swipe Right -> Prev slide or Prev post
+      if (!isVideo && slideIdx > 0) {
+        setSlideIdx((i) => i - 1);
+      } else if (selectedIdx > 0) {
+        setSelectedPostId(visiblePosts[selectedIdx - 1].id);
+        setSlideIdx(0);
+      }
+    }
+  };
+
   const goToEdit = () => {
     navigate(loggedIn ? '/edit' : '/login');
   };
 
-  const bgPage = darkMode
-    ? 'bg-[#151517] text-zinc-100'
-    : 'bg-zinc-100 text-zinc-900';
-  const surface = darkMode
-    ? 'bg-[#202024] border-[#2b2b30]'
-    : 'bg-white border-zinc-200 shadow-xs';
-  const muted = darkMode ? 'text-zinc-400' : 'text-zinc-500';
+  const bgPage = 'bg-[#151517] text-zinc-100';
+  const surface = 'bg-[#202024] border-[#2b2b30]';
+  const muted = 'text-zinc-400';
 
   return (
     <div className={`min-h-screen transition-colors duration-200 ${bgPage}`}>
       <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-8">
         {/* Top Bar */}
-        <header className="mb-8 flex items-center justify-between gap-4">
-          <div className="hidden w-52 lg:block" />
-
+        <header className="mb-8 flex items-center justify-center">
           {/* Centered Brand */}
           <div className="flex items-center gap-2.5">
             <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none">
@@ -172,68 +206,6 @@ export default function ProfileView({ data, setData }) {
             >
               Instagram
             </span>
-          </div>
-
-          {/* Right Header Pills */}
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex items-center gap-3.5 rounded-full border px-4 py-1.5 ${surface}`}
-            >
-              <button
-                onClick={goToEdit}
-                title="Add Post"
-                className="text-zinc-300 transition hover:text-white"
-              >
-                <PlusSquare className="h-4 w-4" />
-              </button>
-              <button
-                className="text-zinc-300 transition hover:text-pink-400"
-                aria-label="Likes"
-              >
-                <Heart className="h-4 w-4" />
-              </button>
-              <button
-                className="text-zinc-300 transition hover:text-white"
-                aria-label="Messages"
-              >
-                <MessageCircle className="h-4 w-4" />
-              </button>
-              <button
-                className="text-zinc-300 transition hover:text-white"
-                aria-label="Explore"
-              >
-                <Compass className="h-4 w-4" />
-              </button>
-              <button onClick={goToEdit} title="Owner Login / Edit">
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.name}
-                  className="h-5 w-5 rounded-full object-cover"
-                />
-              </button>
-            </div>
-
-            {/* Theme Toggle Pill */}
-            <button
-              onClick={() => setDarkMode((d) => !d)}
-              className={`flex items-center gap-1 rounded-full border p-1 transition ${surface}`}
-              aria-label="Toggle theme"
-            >
-              <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full transition ${
-                  !darkMode ? 'bg-amber-400 text-zinc-900' : 'text-transparent'
-                }`}
-              >
-                <Sun className="h-3 w-3" />
-              </span>
-              <span
-                className={`flex h-5 w-5 items-center justify-center rounded-full transition ${
-                  darkMode ? 'bg-zinc-200 text-zinc-900' : 'text-zinc-400'
-                }`}
-              >
-                <Moon className="h-3 w-3" />
-              </span>
-            </button>
           </div>
         </header>
 
@@ -281,6 +253,13 @@ export default function ProfileView({ data, setData }) {
                   <img
                     src={profile.bannerUrl}
                     alt="Profile banner"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const fallback = getDriveFallbackUrl(profile.bannerUrl);
+                      if (fallback && e.currentTarget.src !== fallback) {
+                        e.currentTarget.src = fallback;
+                      }
+                    }}
                     className="h-full w-full object-cover"
                   />
                 )}
@@ -300,9 +279,14 @@ export default function ProfileView({ data, setData }) {
                     <img
                       src={profile.avatarUrl}
                       alt={profile.name}
-                      className={`h-20 w-20 rounded-full border-4 object-cover sm:h-24 sm:w-24 ${
-                        darkMode ? 'border-[#202024]' : 'border-white'
-                      }`}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        const fallback = getDriveFallbackUrl(profile.avatarUrl);
+                        if (fallback && e.currentTarget.src !== fallback) {
+                          e.currentTarget.src = fallback;
+                        }
+                      }}
+                      className="h-20 w-20 rounded-full border-4 border-[#202024] object-cover sm:h-24 sm:w-24"
                     />
                     <button
                       onClick={goToEdit}
@@ -329,35 +313,13 @@ export default function ProfileView({ data, setData }) {
                 </div>
 
                 <div className="relative flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
-                      darkMode
-                        ? 'border-zinc-700/70 bg-[#27272c] text-zinc-200'
-                        : 'border-zinc-200 bg-zinc-100 text-zinc-700'
-                    }`}
-                  >
+                  <span className="rounded-lg border border-zinc-700/70 bg-[#27272c] px-2.5 py-1 text-[11px] font-medium text-zinc-200">
                     Posts: {posts.length}
-                  </span>
-                  <span
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
-                      darkMode
-                        ? 'border-zinc-700/70 bg-[#27272c] text-zinc-200'
-                        : 'border-zinc-200 bg-zinc-100 text-zinc-700'
-                    }`}
-                  >
-                    Followers: {profile.followers}
-                  </span>
-                  <span className="rounded-lg bg-purple-600/25 px-2.5 py-1 text-[11px] font-medium text-purple-300 ring-1 ring-purple-500/30">
-                    Following: {profile.following}
                   </span>
 
                   <button
                     onClick={goToEdit}
-                    className={`ml-1 rounded-lg border px-3.5 py-1 text-[11px] font-medium transition hover:opacity-90 ${
-                      darkMode
-                        ? 'border-zinc-600/80 text-zinc-100'
-                        : 'border-zinc-300 text-zinc-800'
-                    }`}
+                    className="ml-1 rounded-lg border border-zinc-600/80 px-3.5 py-1 text-[11px] font-medium text-zinc-100 transition hover:opacity-90"
                   >
                     Edit Profile
                   </button>
@@ -459,20 +421,68 @@ export default function ProfileView({ data, setData }) {
                   No items in {activeTab} yet.
                 </div>
               ) : (
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {visiblePosts.map((post) => (
-                    <button
-                      key={post.id}
-                      onClick={() => setSelectedPostId(post.id)}
-                      className="group relative aspect-square overflow-hidden rounded-xl bg-zinc-900 text-left"
-                    >
-                      <img
-                        src={post.img}
-                        alt={post.caption || 'Post'}
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                      />
-                    </button>
-                  ))}
+                <div className="mt-4 grid grid-cols-3 gap-1.5 sm:grid-cols-4 sm:gap-3">
+                  {visiblePosts.map((post) => {
+                    const isVideo =
+                      post.mediaType === 'video' ||
+                      post.tab === 'reels' ||
+                      post.tab === 'igtv';
+                    const driveId = extractDriveFileId(post.img);
+
+                    const isMulti = (post.images?.length || 0) > 1;
+
+                    return (
+                      <button
+                        key={post.id}
+                        onClick={() => {
+                          setSelectedPostId(post.id);
+                          setSlideIdx(0);
+                        }}
+                        className="group relative aspect-square overflow-hidden rounded-xl bg-zinc-900 text-left"
+                      >
+                        {isVideo ? (
+                          driveId ? (
+                            <img
+                              src={`https://drive.google.com/thumbnail?id=${driveId}&sz=w800`}
+                              alt={post.caption || 'Reel'}
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <video
+                              src={post.img}
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                            />
+                          )
+                        ) : (
+                          <img
+                            src={post.img}
+                            alt={post.caption || 'Post'}
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              const fallback = getDriveFallbackUrl(post.img);
+                              if (fallback && e.currentTarget.src !== fallback) {
+                                e.currentTarget.src = fallback;
+                              }
+                            }}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                        )}
+                        {isVideo ? (
+                          <span className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-xs">
+                            <Play className="ml-0.5 h-3.5 w-3.5 fill-white" />
+                          </span>
+                        ) : isMulti ? (
+                          <span className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-xs">
+                            <Layers className="h-3.5 w-3.5" />
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -501,11 +511,12 @@ export default function ProfileView({ data, setData }) {
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedPostId(visiblePosts[selectedIdx - 1].id);
+                setSlideIdx(0);
               }}
-              className="fixed left-4 top-1/2 z-50 hidden -translate-y-1/2 rounded-full bg-white p-2 text-zinc-900 shadow-lg transition hover:scale-105 sm:flex"
+              className="fixed left-2 top-1/2 z-50 flex -translate-y-1/2 rounded-full bg-white/90 p-1.5 text-zinc-900 shadow-lg transition hover:scale-105 sm:left-4 sm:p-2"
               aria-label="Previous post"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
             </button>
           )}
 
@@ -515,11 +526,12 @@ export default function ProfileView({ data, setData }) {
               onClick={(e) => {
                 e.stopPropagation();
                 setSelectedPostId(visiblePosts[selectedIdx + 1].id);
+                setSlideIdx(0);
               }}
-              className="fixed right-4 top-1/2 z-50 hidden -translate-y-1/2 rounded-full bg-white p-2 text-zinc-900 shadow-lg transition hover:scale-105 sm:flex"
+              className="fixed right-2 top-1/2 z-50 flex -translate-y-1/2 rounded-full bg-white/90 p-1.5 text-zinc-900 shadow-lg transition hover:scale-105 sm:right-4 sm:p-2"
               aria-label="Next post"
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
             </button>
           )}
 
@@ -529,12 +541,101 @@ export default function ProfileView({ data, setData }) {
             className="grid max-h-[90vh] w-full max-w-5xl grid-cols-1 overflow-hidden rounded-xl border border-zinc-800 bg-[#18181b] text-zinc-100 shadow-2xl md:grid-cols-12"
           >
             {/* Left Media Pane */}
-            <div className="flex items-center justify-center bg-black md:col-span-7">
-              <img
-                src={selectedPost.img}
-                alt={selectedPost.caption || 'Post'}
-                className="max-h-[55vh] w-full object-contain md:max-h-[88vh]"
-              />
+            <div
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              className="relative flex touch-pan-y items-center justify-center bg-black md:col-span-7"
+            >
+              {selectedPost.mediaType === 'video' ||
+              selectedPost.tab === 'reels' ||
+              selectedPost.tab === 'igtv' ? (
+                extractDriveFileId(selectedPost.img) ? (
+                  <div className="flex h-[55vh] w-full flex-col md:h-[85vh]">
+                    <iframe
+                      src={`https://drive.google.com/file/d/${extractDriveFileId(selectedPost.img)}/preview`}
+                      title={selectedPost.caption || 'Reel Video'}
+                      className="w-full flex-1"
+                      allow="autoplay; encrypted-media"
+                      allowFullScreen
+                    />
+                    <a
+                      href={`https://drive.google.com/file/d/${extractDriveFileId(selectedPost.img)}/view`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="bg-zinc-900 py-1.5 text-center text-[11px] text-cyan-400 hover:underline"
+                    >
+                      Processing or blocked? Open video in Google Drive ↗
+                    </a>
+                  </div>
+                ) : (
+                  <video
+                    src={selectedPost.img}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="max-h-[55vh] w-full md:max-h-[88vh]"
+                  />
+                )
+              ) : (() => {
+                const slides =
+                  selectedPost.images?.length > 0
+                    ? selectedPost.images
+                    : [selectedPost.img];
+                const currentImg = slides[slideIdx] || slides[0];
+
+                return (
+                  <div className="relative flex h-full w-full items-center justify-center">
+                    <img
+                      src={currentImg}
+                      alt={selectedPost.caption || 'Post'}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        const fallback = getDriveFallbackUrl(currentImg);
+                        if (fallback && e.currentTarget.src !== fallback) {
+                          e.currentTarget.src = fallback;
+                        }
+                      }}
+                      className="max-h-[55vh] w-full object-contain md:max-h-[88vh]"
+                    />
+
+                    {slides.length > 1 && (
+                      <>
+                        {slideIdx > 0 && (
+                          <button
+                            onClick={() => setSlideIdx((i) => i - 1)}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/65 p-1.5 text-white hover:bg-black/85"
+                            aria-label="Previous slide"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </button>
+                        )}
+                        {slideIdx < slides.length - 1 && (
+                          <button
+                            onClick={() => setSlideIdx((i) => i + 1)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/65 p-1.5 text-white hover:bg-black/85"
+                            aria-label="Next slide"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
+                        )}
+                        <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
+                          {slides.map((_, idx) => (
+                            <button
+                              key={idx}
+                              onClick={() => setSlideIdx(idx)}
+                              className={`h-1.5 rounded-full transition ${
+                                idx === slideIdx
+                                  ? 'w-4 bg-white'
+                                  : 'w-1.5 bg-white/45'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Right Details & Comments Pane */}
@@ -545,6 +646,7 @@ export default function ProfileView({ data, setData }) {
                   <img
                     src={profile.avatarUrl}
                     alt={profile.username}
+                    referrerPolicy="no-referrer"
                     className="h-8 w-8 rounded-full object-cover"
                   />
                   <span className="text-xs font-semibold">
@@ -567,6 +669,7 @@ export default function ProfileView({ data, setData }) {
                   <img
                     src={profile.avatarUrl}
                     alt={profile.username}
+                    referrerPolicy="no-referrer"
                     className="h-8 w-8 shrink-0 rounded-full object-cover"
                   />
                   <div className="text-xs leading-relaxed">
